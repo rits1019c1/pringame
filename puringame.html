@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>プッチンするだけ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3e8;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c",sans-serif;color:#4a2308;-webkit-user-select:none;user-select:none}
+canvas{display:block;touch-action:none}
+h1{position:fixed;top:0;left:0;right:0;margin:0;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 0;text-align:center;font-size:clamp(20px,5.5vw,32px);pointer-events:none;text-shadow:0 2px 0 rgba(255,255,255,.55)}
+
+/* Mode Switcher */
+#modeBar{position:fixed;top:calc(env(safe-area-inset-top,0px) + clamp(48px,9vw,60px));left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.65);border:2px solid #4a2308;border-radius:999px;backdrop-filter:blur(6px);z-index:20}
+.modeBtn{position:static;transform:none;margin:0;font-family:inherit;font-size:13px;font-weight:900;padding:6px 14px;border:none;border-radius:999px;background:transparent;color:#4a2308;box-shadow:none;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.modeBtn.active{background:#4a2308;color:#ffd95a}
+.modeBtn:active{margin:0;box-shadow:none}
+
+/* Main action button */
+#btn{position:fixed;left:50%;bottom:0;transform:translateX(-50%);margin-bottom:calc(env(safe-area-inset-bottom,0px) + 26px);font-family:inherit;font-size:22px;font-weight:bold;padding:14px 42px;border:3px solid #4a2308;border-radius:99px;background:#ffd95a;color:#4a2308;box-shadow:0 6px 0 #4a2308;cursor:pointer;white-space:nowrap;transition:transform .07s ease,background-color .08s ease;z-index:10;min-width:210px}
+#btn:active{box-shadow:0 2px 0 #4a2308;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 22px)}
+#btn.waiting{background:#fff3c4;color:#8c5a32;border-color:#8c5a32;box-shadow:0 6px 0 #8c5a32}
+#btn.go{background:#ff5a4d;color:#fff;border-color:#4a2308;box-shadow:0 6px 0 #4a2308;transform:translateX(-50%) scale(1.06)}
+
+/* Mute toggle */
+#mute{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 16px);font-size:13px;font-weight:900;cursor:pointer;padding:6px 12px;border:2px solid #4a2308;border-radius:99px;background:rgba(255,255,255,.78);color:#4a2308;z-index:20;box-shadow:0 3px 0 #4a2308}
+#mute:active{transform:translateY(2px);box-shadow:0 1px 0 #4a2308}
+
+/* Rhythm HUD & Lane */
+#hud{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 144px);text-align:center;font-weight:900;font-size:20px;line-height:1.35;pointer-events:none;white-space:pre-line;text-shadow:0 2px 0 rgba(255,255,255,.65);z-index:5}
+#lane{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 98px);height:38px;pointer-events:none;overflow:hidden;z-index:5}
+.laneTrack{position:absolute;left:50%;top:50%;width:min(90vw,520px);height:4px;transform:translate(-50%,-50%);border-radius:99px;background:rgba(74,35,8,.2)}
+.goalPulse{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #fff;opacity:0;pointer-events:none}
+
+/* Reaction HUD */
+#rxHud{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);display:none;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:6}
+#rxLast{font-size:clamp(22px,5vw,28px);font-weight:900;color:#4a2308;text-shadow:0 2px 0 rgba(255,255,255,.75);min-height:1.3em}
+#rxSub{font-size:14px;font-weight:800;color:#6c3a14;background:rgba(255,255,255,.65);padding:3px 12px;border-radius:99px;border:2px solid rgba(74,35,8,.2)}
+#rxChips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+.rxChip{min-width:56px;padding:4px 8px;border-radius:99px;background:rgba(255,255,255,.72);border:2px solid #4a2308;font-size:12px;font-weight:900;text-align:center}
+.rxChip.empty{opacity:.4;border-style:dashed}
+.rxChip.fast{background:#ffd95a}
+#rxControls{display:flex;gap:8px;pointer-events:auto;margin-top:2px}
+.rxMiniBtn{position:static;transform:none;margin:0;font-family:inherit;font-size:12px;font-weight:900;padding:4px 12px;border:2px solid #4a2308;border-radius:99px;background:rgba(255,255,255,.85);color:#4a2308;box-shadow:0 2px 0 #4a2308;cursor:pointer}
+.rxMiniBtn:active{transform:translateY(1px);box-shadow:0 1px 0 #4a2308;margin:0}
+
+/* Effects */
+#fx{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:15}
+#big{position:fixed;left:0;right:0;top:24%;text-align:center;font-weight:900;color:#ff4d3d;-webkit-text-stroke:2px #fff;paint-order:stroke fill;pointer-events:none;opacity:0;z-index:16}
+
+/* Result modal for reaction mode */
+#resultCard{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(74,35,8,.42);backdrop-filter:blur(4px);z-index:30;padding:16px}
+#resultCard.show{display:flex}
+.cardInner{width:min(100%,360px);background:#fff9eb;border:4px solid #4a2308;border-radius:24px;box-shadow:0 10px 0 #4a2308;padding:22px 20px;text-align:center}
+.rankBadge{display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:#ffd95a;border:4px solid #4a2308;font-size:34px;font-weight:900;margin-bottom:8px;box-shadow:0 4px 0 #4a2308}
+.cardTitle{font-size:20px;font-weight:900;margin:4px 0 2px}
+.cardSub{font-size:13px;font-weight:800;color:#8c5a32;margin-bottom:14px}
+.statsGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.statBox{background:#fff;border:2px solid #4a2308;border-radius:14px;padding:8px 6px}
+.statLabel{font-size:11px;font-weight:800;color:#8c5a32}
+.statVal{font-size:20px;font-weight:900;margin-top:2px}
+.bestTag{display:inline-block;background:#ff5a4d;color:#fff;font-size:12px;font-weight:900;padding:3px 10px;border-radius:99px;margin-bottom:10px}
+.trialList{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:16px}
+.cardActions{display:flex;gap:8px}
+.cardBtn{flex:1;position:static;transform:none;margin:0;font-family:inherit;font-size:15px;font-weight:900;padding:12px 10px;border:3px solid #4a2308;border-radius:99px;background:#ffd95a;color:#4a2308;box-shadow:0 4px 0 #4a2308;cursor:pointer}
+.cardBtn.secondary{background:#fff}
+.cardBtn:active{transform:translateY(2px);box-shadow:0 2px 0 #4a2308;margin:0}
+
+@media (max-width:480px){
+  #mute{top:calc(env(safe-area-inset-top,0px) + 12px);right:8px;font-size:11px;padding:5px 9px}
+  h1{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-right:86px;padding-left:86px;font-size:19px}
+}
+</style>
+</head>
+<body>
+<h1 id="msg">ツマミをプッチンしよう</h1>
+<div id="modeBar" role="tablist" aria-label="ゲームモード">
+  <button class="modeBtn active" id="modeRhythm" role="tab" aria-selected="true">リズムモード</button>
+  <button class="modeBtn" id="modeReaction" role="tab" aria-selected="false">瞬間モード</button>
+</div>
+<button id="mute" aria-label="音楽のオン・オフ">音楽オフ</button>
+
+<div id="hud">0点&#10;ボタンを押すと音楽スタート！</div>
+<div id="lane"><div class="laneTrack"></div></div>
+
+<div id="rxHud">
+  <div id="rxLast">エンドレス瞬間モード</div>
+  <div id="rxSub">プリンが現れた瞬間に押そう</div>
+  <div id="rxChips"></div>
+  <div id="rxControls">
+    <button class="rxMiniBtn" id="rxShowResult">ここまでの結果</button>
+    <button class="rxMiniBtn" id="rxResetBtn">記録リセット</button>
+  </div>
+</div>
+
+<div id="fx"></div>
+<div id="big"></div>
+
+<button id="btn">プッチンする</button>
+
+<div id="resultCard" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <div class="cardInner">
+    <div class="rankBadge" id="resRank">S</div>
+    <div class="cardTitle" id="resTitle">結果発表！</div>
+    <div class="cardSub" id="resSub">5回勝負のきろく</div>
+    <div id="resBestTag" class="bestTag" style="display:none">NEW BEST! 自己ベスト更新！</div>
+    <div class="statsGrid">
+      <div class="statBox"><div class="statLabel">平均タイム</div><div class="statVal" id="resAvg">-</div></div>
+      <div class="statBox"><div class="statLabel">正確さスコア</div><div class="statVal" id="resAcc">-</div></div>
+      <div class="statBox"><div class="statLabel">最速タイム</div><div class="statVal" id="resFast">-</div></div>
+      <div class="statBox"><div class="statLabel">お手つき</div><div class="statVal" id="resFoul">0回</div></div>
+    </div>
+    <div class="trialList" id="resTrials"></div>
+    <div class="cardActions">
+      <button class="cardBtn" id="rxRetry">もう一回</button>
+      <button class="cardBtn secondary" id="rxToRhythm">リズムへ</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// === Three.js Scene Setup ===
+const R = new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true;
+document.body.appendChild(R.domElement);
+
+const S = new THREE.Scene();
+S.background = new THREE.Color('#9fd3e8');
+const C = new THREE.PerspectiveCamera(35, 1, .1, 100);
+S.add(new THREE.HemisphereLight(0xffffff, 0x88776a, .78));
+const L = new THREE.DirectionalLight(0xffffff, .62);
+L.position.set(3, 7, 4);
+L.castShadow = true;
+S.add(L);
+
+const mat = (c, o = {}) => new THREE.MeshPhongMaterial(Object.assign({color:c, shininess:80}, o));
+function add(g, m, p = S, y = 0) {
+  const x = new THREE.Mesh(g, m);
+  x.position.y = y;
+  x.receiveShadow = true;
+  p.add(x);
+  return x;
+}
+
+const set = new THREE.Group();
+S.add(set);
+add(new THREE.CylinderGeometry(2.5, 2.1, .16, 64), mat('#ffffff'), set, -.08);
+const ringMat = mat('#3b6fb6', {emissive: 0x000000});
+const ring = add(new THREE.TorusGeometry(2.2, .045, 8, 80), ringMat, set, .01);
+ring.rotation.x = Math.PI / 2;
+add(new THREE.CircleGeometry(30, 48), mat('#c98f5a', {shininess:5}), S, -.17).rotation.x = -Math.PI / 2;
+
+const pud = new THREE.Group();
+set.add(pud);
+const body = add(new THREE.CylinderGeometry(.82, 1.2, 1.15, 48, 12), mat('#ffd24d'), pud, .575);
+const caramel = add(new THREE.CylinderGeometry(.76, .822, .28, 48, 4), mat('#8a3b08', {shininess:140}), pud, 1.29);
+body.castShadow = caramel.castShadow = true;
+const soft = [body, caramel].map(m => ({
+  g: m.geometry,
+  y: m.position.y,
+  base: m.geometry.attributes.position.array.slice()
+}));
+
+const cup = new THREE.Group();
+set.add(cup);
+const clear = mat('#ffffff', {transparent:true, opacity:.25, side:THREE.DoubleSide, depthWrite:false, shininess:200});
+add(new THREE.CylinderGeometry(.95, 1.36, 1.95, 48, 1, true), clear, cup, .975);
+add(new THREE.CircleGeometry(.95, 48), clear, cup, 1.95).rotation.x = -Math.PI / 2;
+const lip = add(new THREE.TorusGeometry(1.39, .05, 8, 64), mat('#eeeeee'), cup, .05);
+lip.rotation.x = Math.PI / 2;
+const tab = new THREE.Group();
+tab.position.y = 1.96;
+cup.add(tab);
+add(new THREE.CylinderGeometry(.08, .14, .42, 16), mat('#ff5a4d'), tab, .21);
+
+// === DOM References ===
+const msg = document.getElementById('msg');
+const btn = document.getElementById('btn');
+const hud = document.getElementById('hud');
+const muteBtn = document.getElementById('mute');
+const lane = document.getElementById('lane');
+const fx = document.getElementById('fx');
+const big = document.getElementById('big');
+const modeRhythmBtn = document.getElementById('modeRhythm');
+const modeReactionBtn = document.getElementById('modeReaction');
+const rxHud = document.getElementById('rxHud');
+const rxLast = document.getElementById('rxLast');
+const rxSub = document.getElementById('rxSub');
+const rxChips = document.getElementById('rxChips');
+const resultCard = document.getElementById('resultCard');
+const resRank = document.getElementById('resRank');
+const resTitle = document.getElementById('resTitle');
+const resSub = document.getElementById('resSub');
+const resBestTag = document.getElementById('resBestTag');
+const resAvg = document.getElementById('resAvg');
+const resAcc = document.getElementById('resAcc');
+const resFast = document.getElementById('resFast');
+const resFoul = document.getElementById('resFoul');
+const resTrials = document.getElementById('resTrials');
+const rxRetry = document.getElementById('rxRetry');
+const rxToRhythm = document.getElementById('rxToRhythm');
+const rxShowResult = document.getElementById('rxShowResult');
+const rxResetBtn = document.getElementById('rxResetBtn');
+
+// === Visual FX Helpers ===
+const bits = [];
+const bg = new THREE.SphereGeometry(.17, 8, 6);
+const bm = [mat('#ffd24d'), mat('#8a3b08')];
+let shake = 0;
+
+function flash(o, color = '#fff') {
+  fx.style.background = color;
+  fx.animate([{opacity:o}, {opacity:0}], 320);
+}
+function pop(s, size, color = '#ff4d3d') {
+  big.textContent = s;
+  big.style.color = color;
+  big.style.fontSize = size + 'px';
+  big.animate([
+    {opacity:1, transform:'scale(.35)'},
+    {opacity:1, transform:'scale(1.18)', offset:.3},
+    {opacity:1, transform:'scale(1)', offset:.72},
+    {opacity:0, transform:'translateY(-36px)'}
+  ], 680);
+}
+function spray(n, power, size) {
+  for (let i = 0; i < n; i++) {
+    const m = add(bg, bm[i % 4 ? 0 : 1], S, .5 + Math.random() * 1.2);
+    m.scale.setScalar(size * (1 + Math.random() * 3));
+    const a = Math.random() * 6.28;
+    const s = (1 + Math.random() * 5) * power;
+    m.userData = {
+      v: new THREE.Vector3(Math.cos(a) * s, (2 + Math.random() * 7) * power, Math.sin(a) * s),
+      life: 1 + Math.random() * 1.5
+    };
+    bits.push(m);
+  }
+}
+
+// === Audio Engine (Unified Clock + Pre-allocated Noise Buffer) ===
+let ac = null;
+let noiseBuffer = null;
+let t0 = null;
+let step = 0;
+let musicTimer = null;
+let muted = false;
+let musicStarting = false;
+const B_BASE = 0.5; // 120 BPM base (0.5s per quarter-note beat)
+let speedMult = 1.0; // Scales from 1.0x up to 2.5x with rapid presses
+let lastTapAt = 0;
+let schedTime = 0;
+let schedBeat = 0;
+let beatTimeline = []; // [{time, beat}] for exact zero-drift audio/visual sync
+const mel = [523,0,659,784,880,784,659,0,587,0,698,880,784,698,587,0];
+const bass = [131,175,147,196];
+
+function currentB() {
+  return B_BASE / speedMult;
+}
+
+function ctx() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    // Pre-generate 1.5s white noise buffer to avoid GC stutter
+    noiseBuffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * 1.5), ac.sampleRate);
+    const ch = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  }
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  return ac;
+}
+
+// Precise audio playback clock aligned to what is actually heard at speakers
+function getOutputTime() {
+  if (!ac) return 0;
+  if (typeof ac.getOutputTimestamp === 'function') {
+    const ts = ac.getOutputTimestamp();
+    if (ts && ts.contextTime > 0) {
+      return ts.contextTime;
+    }
+  }
+  const lat = Math.min(ac.outputLatency || 0, 0.2);
+  return Math.max(0, ac.currentTime - lat);
+}
+
+// Exact beat position interpolated from scheduled audio timestamps (zero drift even when tempo changes!)
+function getBeatPos() {
+  if (!ac || t0 === null || beatTimeline.length === 0) return null;
+  const nowOut = getOutputTime();
+  if (beatTimeline.length === 1 || nowOut <= beatTimeline[0].time) {
+    const first = beatTimeline[0];
+    return first.beat + (nowOut - first.time) / currentB();
+  }
+  for (let i = 0; i < beatTimeline.length - 1; i++) {
+    const a = beatTimeline[i], b = beatTimeline[i + 1];
+    if (nowOut >= a.time && nowOut <= b.time) {
+      const span = b.time - a.time;
+      const frac = span > 0 ? (nowOut - a.time) / span : 0;
+      return a.beat + frac * (b.beat - a.beat);
+    }
+  }
+  const last = beatTimeline[beatTimeline.length - 1];
+  return last.beat + (nowOut - last.time) / currentB();
+}
+
+function boostSpeed() {
+  const now = performance.now();
+  const gap = lastTapAt ? (now - lastTapAt) : 1000;
+  lastTapAt = now;
+  // Faster repeated presses give a bigger boost; gentle sustained tapping also climbs
+  const gain = gap < 220 ? 0.12 : (gap < 400 ? 0.08 : 0.045);
+  speedMult = Math.min(2.5, speedMult + gain);
+}
+
+function env(src, vol, d, at, atk, out = src) {
+  const g = ac.createGain();
+  const n = ac.currentTime + Math.max(0, at);
+  g.gain.setValueAtTime(.001, n);
+  g.gain.exponentialRampToValueAtTime(Math.max(.002, vol), n + atk);
+  g.gain.exponentialRampToValueAtTime(.001, n + d);
+  out.connect(g).connect(ac.destination);
+  src.start(n);
+  src.stop(n + d + 0.02);
+}
+
+function tone(a, b, d, vol, at = 0, type = 'sine') {
+  ctx();
+  const o = ac.createOscillator();
+  o.type = type;
+  const n = ac.currentTime + Math.max(0, at);
+  o.frequency.setValueAtTime(a, n);
+  o.frequency.exponentialRampToValueAtTime(Math.max(10, b), n + d);
+  env(o, vol, d, at, .004);
+}
+
+function noise(type, a, b, d, vol, at = 0, atk = .003) {
+  ctx();
+  const s = ac.createBufferSource();
+  s.buffer = noiseBuffer;
+  const f = ac.createBiquadFilter();
+  const n = ac.currentTime + Math.max(0, at);
+  f.type = type;
+  f.Q.value = 1.5;
+  f.frequency.setValueAtTime(a, n);
+  f.frequency.exponentialRampToValueAtTime(Math.max(20, b), n + d);
+  s.connect(f);
+  env(s, vol, d, at, atk, f);
+}
+
+const snd = {
+  snap() {
+    noise('highpass', 3500, 2500, .03, .7);
+    noise('bandpass', 2200, 1200, .06, .6, .035);
+    tone(900, 300, .04, .2, .035);
+    noise('bandpass', 900, 3000, .35, .15, .12, .1);
+  },
+  land() {
+    tone(140, 45, .22, .6);
+    noise('lowpass', 1800, 150, .28, .7);
+    noise('bandpass', 700, 250, .18, .4, .09, .02);
+    [2350, 3720, 5100].forEach((f, i) => tone(f, f * .99, .5 - i * .12, .05, .01));
+  },
+  poke() {
+    tone(230, 90, .18, .3);
+    noise('bandpass', 900, 300, .14, .35, 0, .02);
+  },
+  slide() {
+    noise('bandpass', 500, 800, .7, .2, 0, .2);
+  },
+  appear() {
+    tone(660, 1046, .11, .35, 0, 'triangle');
+    tone(1046, 1318, .12, .22, .04, 'sine');
+  },
+  foul() {
+    tone(180, 110, .24, .38, 0, 'sawtooth');
+    tone(140, 95, .22, .32, .1, 'sawtooth');
+  },
+  good() {
+    tone(523, 784, .12, .28, 0, 'triangle');
+    tone(784, 1046, .18, .25, .07, 'triangle');
+  },
+  finish() {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .28, .2, i * .08, 'triangle'));
+  }
+};
+
+function startMusicScheduler() {
+  if (musicTimer !== null) return;
+  musicTimer = setInterval(() => {
+    if (t0 === null || !ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    if (schedTime < now - 0.25) {
+      schedTime = now + 0.04;
+    }
+    while (schedTime < now + 0.14) {
+      const targetTime = schedTime;
+      const targetBeat = schedBeat;
+      const stepDur = (B_BASE / 2) / speedMult;
+      const at = targetTime - now;
+
+      beatTimeline.push({time: targetTime, beat: targetBeat});
+      // Keep only recent/future points for fast interpolation
+      while (beatTimeline.length > 4 && beatTimeline[1].time < now - 0.5) {
+        beatTimeline.shift();
+      }
+
+      if (at >= -0.02 && !muted && mode === 'rhythm') {
+        const i = ((step % 16) + 16) % 16;
+        // Scale note decay slightly down at high tempo so notes stay crisp
+        const dScale = Math.max(0.55, 1 / Math.sqrt(speedMult));
+        if (step % 2 === 0) {
+          tone(150, 50, .12 * dScale, .35, at);
+          const f = bass[(step >> 3) & 3];
+          tone(f, f, .3 * dScale, .2, at);
+        } else {
+          noise('highpass', 7000, 6000, .04 * dScale, .12, at);
+        }
+        if (mel[i]) tone(mel[i], mel[i], .22 * dScale, .09, at);
+      }
+      schedTime += stepDur;
+      schedBeat += 0.5;
+      step++;
+    }
+  }, 18);
+}
+
+function stopMusic() {
+  if (musicTimer !== null) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+  t0 = null;
+  step = 0;
+  schedTime = 0;
+  schedBeat = 0;
+  beatTimeline = [];
+  speedMult = 1.0;
+  lastVisualBeat = -1;
+  lastVisualHalf = -1;
+  musicStarting = false;
+  updateLaneVisuals(null);
+}
+
+function ensureMusic() {
+  if (t0 !== null || musicStarting || mode !== 'rhythm') return;
+  musicStarting = true;
+  const audio = ctx();
+  const begin = () => {
+    if (mode !== 'rhythm') { musicStarting = false; return; }
+    t0 = audio.currentTime + 0.1;
+    schedTime = t0;
+    schedBeat = 0;
+    beatTimeline = [{time: t0, beat: 0}];
+    step = 0;
+    lastVisualBeat = -1;
+    lastVisualHalf = -1;
+    musicStarting = false;
+    startMusicScheduler();
+  };
+  if (audio.state === 'running') {
+    begin();
+  } else {
+    audio.resume().then(begin).catch(() => { musicStarting = false; });
+  }
+}
+
+function updateMuteLabel() {
+  muteBtn.textContent = muted ? '音楽オン' : '音楽オフ';
+}
+muteBtn.addEventListener('click', () => {
+  muted = !muted;
+  updateMuteLabel();
+  if (!muted && mode === 'rhythm' && t0 === null) ensureMusic();
+});
+updateMuteLabel();
+
+// === Beat Lane UI ===
+function dot(size, css) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:absolute;left:50%;top:50%;border-radius:50%;width:' + size + 'px;height:' + size + 'px;margin:-' + (size / 2) + 'px 0 0 -' + (size / 2) + 'px;' + css;
+  lane.append(d);
+  return d;
+}
+const goalPulse = document.createElement('div');
+goalPulse.className = 'goalPulse';
+lane.append(goalPulse);
+const goal = dot(32, 'border:4px solid #4a2308;box-sizing:border-box;transition:background-color .06s ease');
+const notes = [0, 1, 2, 3, 4, 5].map(() => dot(20, 'background:#ff4d3d;opacity:0;border:2px solid #fff;box-sizing:border-box'));
+
+let ringPulse = 0;
+let lastVisualBeat = -1;
+let lastVisualHalf = -1;
+
+function updateLaneVisuals(beatPos) {
+  if (mode !== 'rhythm' || beatPos === null || beatPos < -0.5 || muted) {
+    goal.style.background = 'transparent';
+    goal.style.transform = 'scale(1)';
+    notes.forEach(d => { d.style.opacity = 0; });
+    if (mode === 'rhythm') {
+      btn.style.background = '#ffd95a';
+      btn.style.transform = 'translateX(-50%) scale(1)';
+    }
+    return;
+  }
+
+  const f = beatPos - Math.floor(beatPos);
+  const curB = currentB();
+  const distToBeat = Math.min(f, 1 - f) * curB;
+  const hitWindow = Math.max(0.055, Math.min(0.085, curB * 0.18));
+  const hit = distToBeat < hitWindow;
+  const beatGlow = Math.max(0, 1 - distToBeat / (curB * 0.32));
+
+  goal.style.background = hit ? '#fff' : 'rgba(255,255,255,' + (beatGlow * 0.45).toFixed(2) + ')';
+  goal.style.transform = 'scale(' + (1 + beatGlow * 0.35).toFixed(3) + ')';
+  btn.style.background = hit ? '#fff' : '#ffd95a';
+  btn.style.transform = 'translateX(-50%) scale(' + (1 + beatGlow * 0.05).toFixed(3) + ')';
+
+  // Trigger crisp visual ripple & 3D pudding dance right on each beat crossing
+  const curBeat = Math.floor(beatPos);
+  const curHalf = Math.floor(beatPos * 2);
+  if (beatPos >= 0 && curBeat > lastVisualBeat) {
+    lastVisualBeat = curBeat;
+    ringPulse = 1;
+    goalPulse.animate([
+      {opacity:0.95, transform:'scale(1)'},
+      {opacity:0, transform:'scale(2.1)'}
+    ], {duration:360, easing:'ease-out'});
+    // Sync 3D pudding squash & bounce directly to the downbeat!
+    if (state === 'ready' || state === 'done') {
+      vs -= 1.05;
+      vx += (curBeat % 2 === 0 ? 0.55 : -0.55);
+    }
+  }
+  if (beatPos >= 0 && curHalf > lastVisualHalf) {
+    lastVisualHalf = curHalf;
+    // Subtle off-beat shimmy
+    if (curHalf % 2 === 1 && (state === 'ready' || state === 'done')) {
+      vs -= 0.35;
+    }
+  }
+
+  // Smoothly move note dots to hit dist === 0 EXACTLY at the beat
+  const spacing = Math.min(92, Math.max(58, window.innerWidth * 0.16));
+  notes.forEach((d, i) => {
+    const k = Math.floor(i / 2); // 0, 1, 2 beats ahead
+    const dist = (k + 1) - f;
+    // Hide negative or far dots smoothly
+    const alpha = dist <= 0 ? 0 : Math.max(0, Math.min(1, 1 - (dist - 0.15) / 2.8));
+    d.style.opacity = alpha.toFixed(3);
+    d.style.transform = 'translateX(' + ((i % 2 ? 1 : -1) * dist * spacing).toFixed(1) + 'px) scale(' + (0.78 + 0.28 * (1 - Math.min(dist, 1))).toFixed(3) + ')';
+  });
+}
+
+// === Game Mode & Shared 3D Physics State ===
+let mode = 'rhythm'; // 'rhythm' | 'reaction'
+let state = 'ready';
+let t = 0, vy = 0, y = .42, sx = 0, sz = 0, vx = 0, vz = 0, sq = 0, vs = 0;
+let hits = 0, q = false, total = 0;
+let score = 0, streak = 0;
+
+function resetPudding() {
+  hits = 0;
+  pud.visible = true;
+  pud.scale.setScalar(1);
+  state = 'ready';
+  t = vy = sx = sz = vx = vz = sq = vs = 0;
+  y = .42;
+  cup.position.set(0, 0, 0);
+  cup.rotation.set(0, 0, 0);
+  cup.visible = true;
+  tab.rotation.z = 0;
+  set.position.x = 0;
+  msg.textContent = 'ツマミをプッチンしよう';
+  btn.textContent = 'プッチン！';
+  btn.classList.remove('waiting', 'go');
+}
+
+function updateRhythmHudText(label, bonus) {
+  const bpm = Math.round(120 * speedMult);
+  const spdStr = speedMult > 1.04 ? ('　×' + speedMult.toFixed(2) + '（' + bpm + ' BPM）') : '';
+  hud.textContent = score + '点' + spdStr + '\n' + label + (bonus ? ' ＋' + bonus + '（' + streak + '連続）' : '');
+}
+
+function beatScore() {
+  ensureMusic();
+  boostSpeed();
+  let bonus = 0, label = 'ずれた！';
+  const x = getBeatPos();
+  const curB = currentB();
+  if (!muted && x !== null && x >= -0.2) {
+    const off = Math.abs(x - Math.round(x)) * curB;
+    const perfectWin = Math.max(0.055, Math.min(0.085, curB * 0.19));
+    const goodWin = Math.max(0.10, Math.min(0.155, curB * 0.34));
+    if (off < perfectWin) { bonus = 50; label = 'ぴったり！'; }
+    else if (off < goodWin) { bonus = 20; label = 'いいね！'; }
+  } else if (muted) {
+    label = '音楽オフ';
+  } else {
+    label = 'スタート！';
+  }
+  streak = bonus ? streak + 1 : 0;
+  bonus += bonus ? Math.min(streak, 20) * 5 : 0;
+  score += 10 + bonus;
+  updateRhythmHudText(label, bonus);
+  hud.animate([{transform:'scale(1.25)'}, {transform:'scale(1)'}], 180);
+}
+
+function burst() {
+  state = 'boom';
+  t = 0;
+  pud.visible = false;
+  cup.visible = false;
+  msg.textContent = 'ばーん！！';
+  spray(240, 1.7, .4);
+  shake = .9;
+  flash(.95);
+  pop(total + '個目 大爆発！', 52);
+  tone(70, 25, .9, 1);
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .3, .18, .15 + i * .07));
+  noise('lowpass', 3000, 100, .5, 1);
+  tone(120, 30, .45, .8);
+  for (let i = 0; i < 8; i++) noise('bandpass', 900 + Math.random() * 900, 300, .09, .35, .1 + Math.random() * .5);
+}
+
+function nextPudding() {
+  if (state !== 'done') return;
+  state = 'out';
+  t = 0;
+  msg.textContent = '次のプリン！';
+  snd.slide();
+}
+
+function pucchin() {
+  if (state !== 'ready') return;
+  state = 'snap';
+  t = 0;
+  snd.snap();
+  flash(.6);
+  shake = .2;
+  pop('プッチン！', 50);
+  msg.textContent = 'プッチン！（' + (++total) + '個目）';
+}
+
+function poke() {
+  beatScore();
+  vx += (Math.random() - .5) * 2.5;
+  vz += (Math.random() - .5) * 2.5;
+  vs -= 1.2;
+  if (!cup.visible) t = .6;
+  snd.poke();
+  tone(300 + hits * 90, 600 + hits * 140, .12, .25);
+  spray(5 + hits * 2, .6, .25);
+  shake = .05 + hits * .025;
+  pop(hits + 'コンボ！', 24 + hits * 4);
+  pud.scale.setScalar(1 + (++hits) * .025);
+  msg.textContent = hits < 8 ? 'ぷるん ×' + hits : 'やばい、破裂しそう… ×' + hits;
+  if (hits >= 10) burst();
+}
+
+// === Reaction Mode (エンドレス瞬間モード) ===
+const BEST_KEY = 'pucchin_rx_best_ms';
+let rxPhase = 'idle'; // 'idle' | 'wait' | 'go' | 'feedback' | 'result'
+let rxTimer = null;
+let rxNextTimer = null;
+let rxAppearAt = 0;
+let rxFeedbackAt = 0;
+let rxResults = [];
+let rxFouls = 0;
+
+function loadBestMs() {
+  try {
+    const v = localStorage.getItem(BEST_KEY);
+    return v ? Number(v) : null;
+  } catch (e) { return null; }
+}
+function saveBestMs(val) {
+  try { localStorage.setItem(BEST_KEY, String(val)); } catch (e) {}
+}
+
+function clearRxTimers() {
+  if (rxTimer !== null) { clearTimeout(rxTimer); rxTimer = null; }
+  if (rxNextTimer !== null) { clearTimeout(rxNextTimer); rxNextTimer = null; }
+}
+
+function rateReaction(ms) {
+  if (ms < 180) return { label:'神反射！', acc:100, color:'#ff4d3d' };
+  if (ms < 230) return { label:'超ぴったり！', acc:96, color:'#ff6b2c' };
+  if (ms < 290) return { label:'すばやい！', acc:88, color:'#e08a00' };
+  if (ms < 360) return { label:'いい感じ！', acc:76, color:'#3b6fb6' };
+  if (ms < 460) return { label:'まあまあ！', acc:62, color:'#6c5a32' };
+  return { label:'のんびり', acc:Math.max(30, Math.round(100 - (ms - 180) * 0.14)), color:'#7a4b2a' };
+}
+
+function calcOverallRank(avgMs, fouls) {
+  const penalty = fouls * 25;
+  const eff = avgMs + penalty;
+  if (eff < 200) return 'S+';
+  if (eff < 245) return 'S';
+  if (eff < 295) return 'A';
+  if (eff < 360) return 'B';
+  return 'C';
+}
+
+function renderRxChips() {
+  rxChips.innerHTML = '';
+  const total = rxResults.length;
+  const start = Math.max(0, total - 5);
+  if (total === 0) {
+    for (let i = 0; i < 5; i++) {
+      const c = document.createElement('div');
+      c.className = 'rxChip empty';
+      c.textContent = (i + 1) + ': ---';
+      rxChips.append(c);
+    }
+    return;
+  }
+  const fastest = Math.min(...rxResults);
+  for (let i = start; i < total; i++) {
+    const ms = rxResults[i];
+    const c = document.createElement('div');
+    c.className = 'rxChip' + (ms === fastest ? ' fast' : '');
+    c.textContent = '#' + (i + 1) + ' ' + ms + 'ms';
+    rxChips.append(c);
+  }
+}
+
+function formatRxSummaryLine() {
+  if (rxResults.length === 0) {
+    const best = loadBestMs();
+    return best ? ('自己ベスト最速: ' + best + ' ms｜ずっと続くよ') : 'プリンが現れた瞬間に押そう（スペースキーもOK）';
+  }
+  const avg = Math.round(rxResults.reduce((a, b) => a + b, 0) / rxResults.length);
+  const fastest = Math.min(...rxResults);
+  return '全' + rxResults.length + '回｜平均 ' + avg + 'ms｜最速 ' + fastest + 'ms' + (rxFouls ? ('｜お手つき ' + rxFouls + '回') : '');
+}
+
+function enterReactionIdle() {
+  clearRxTimers();
+  rxPhase = 'idle';
+  rxResults = [];
+  rxFouls = 0;
+  pud.visible = false;
+  cup.visible = false;
+  set.position.x = 0;
+  state = 'rx';
+  resultCard.classList.remove('show');
+  msg.textContent = '瞬間モード（エンドレス）';
+  btn.textContent = 'スタート！';
+  btn.classList.remove('waiting', 'go');
+  btn.style.background = '';
+  btn.style.transform = '';
+  const best = loadBestMs();
+  rxLast.textContent = best ? ('ベスト最速: ' + best + ' ms') : 'ずっと続く瞬間チャレンジ！';
+  rxSub.textContent = formatRxSummaryLine();
+  renderRxChips();
+}
+
+function startRxTrial() {
+  clearRxTimers();
+  rxPhase = 'wait';
+  pud.visible = false;
+  cup.visible = false;
+  set.position.x = 0;
+  const trialNum = rxResults.length + 1;
+  msg.textContent = trialNum + '回目　待って…';
+  btn.textContent = 'まだだよ…';
+  btn.classList.add('waiting');
+  btn.classList.remove('go');
+  btn.style.background = '';
+  btn.style.transform = '';
+  rxLast.textContent = 'じっと待って…';
+  rxSub.textContent = formatRxSummaryLine();
+  renderRxChips();
+
+  // Random delay between 1.2s and 4.3s
+  const delay = 1200 + Math.random() * 3100;
+  rxTimer = setTimeout(() => {
+    if (mode !== 'reaction' || rxPhase !== 'wait') return;
+    rxPhase = 'go';
+    pud.visible = true;
+    pud.scale.setScalar(1);
+    cup.visible = false;
+    y = 0;
+    sx = sz = vx = vz = sq = 0;
+    vs = -3.4;
+    vx = 1.4;
+    shake = 0.16;
+    ringPulse = 0.85;
+    flash(0.45, '#fff9d6');
+    snd.appear();
+    rxAppearAt = performance.now();
+    msg.textContent = '今だっ！！';
+    btn.textContent = '今！！';
+    btn.classList.remove('waiting');
+    btn.classList.add('go');
+    rxLast.textContent = '現れた！押せ！';
+    rxSub.textContent = 'いまっ！';
+  }, delay);
+}
+
+function showRxResults() {
+  if (rxResults.length === 0) {
+    rxLast.textContent = 'まだ記録がありません';
+    return;
+  }
+  clearRxTimers();
+  rxPhase = 'result';
+  btn.classList.remove('waiting', 'go');
+  btn.textContent = 'つづける！';
+  const sum = rxResults.reduce((a, b) => a + b, 0);
+  const avg = Math.round(sum / rxResults.length);
+  const fastest = Math.min(...rxResults);
+  const accList = rxResults.map(m => rateReaction(m).acc);
+  const avgAcc = Math.max(0, Math.round(accList.reduce((a, b) => a + b, 0) / accList.length) - Math.min(25, rxFouls * 3));
+  const rank = calcOverallRank(avg, Math.min(rxFouls, 5));
+
+  const prevBest = loadBestMs();
+  const isNewBest = prevBest === null || fastest < prevBest;
+  if (isNewBest) saveBestMs(fastest);
+
+  resRank.textContent = rank;
+  resTitle.textContent = rxResults.length + '回のきろく！';
+  resSub.textContent = prevBest === null ? '初記録！このまま続けよう' : (isNewBest ? ('最速ベスト ' + prevBest + 'ms を更新！') : ('自己ベスト最速: ' + prevBest + ' ms'));
+  resBestTag.style.display = isNewBest ? 'inline-block' : 'none';
+  resAvg.textContent = avg + ' ms';
+  resAcc.textContent = avgAcc + '%';
+  resFast.textContent = fastest + ' ms';
+  resFoul.textContent = rxFouls + '回';
+
+  resTrials.innerHTML = '';
+  const showFrom = Math.max(0, rxResults.length - 10);
+  for (let i = showFrom; i < rxResults.length; i++) {
+    const ms = rxResults[i];
+    const chip = document.createElement('div');
+    chip.className = 'rxChip' + (ms === fastest ? ' fast' : '');
+    chip.textContent = '#' + (i + 1) + ' ' + ms + 'ms';
+    resTrials.append(chip);
+  }
+  rxRetry.textContent = 'つづける！';
+  resultCard.classList.add('show');
+  snd.finish();
+  pop('平均 ' + avg + 'ms！', 44, '#ff4d3d');
+}
+
+function handleReactionPress() {
+  ctx();
+  if (rxPhase === 'idle' || rxPhase === 'result') {
+    resultCard.classList.remove('show');
+    startRxTrial();
+    return;
+  }
+  if (rxPhase === 'wait') {
+    // False start (フライング)
+    clearRxTimers();
+    rxFouls++;
+    snd.foul();
+    flash(0.45, '#ff4d3d');
+    shake = 0.28;
+    pop('フライング！', 46, '#ff2d20');
+    rxLast.textContent = '早すぎ！お手つき ' + rxFouls + '回';
+    rxSub.textContent = 'もういちどやり直し…';
+    btn.classList.add('waiting');
+    btn.classList.remove('go');
+    btn.textContent = 'やり直し…';
+    rxPhase = 'feedback';
+    rxFeedbackAt = performance.now();
+    rxNextTimer = setTimeout(() => {
+      if (mode === 'reaction' && rxPhase === 'feedback') startRxTrial();
+    }, 950);
+    return;
+  }
+  if (rxPhase === 'go') {
+    const rt = Math.max(1, Math.round(performance.now() - rxAppearAt));
+    const rating = rateReaction(rt);
+    rxResults.push(rt);
+    rxPhase = 'feedback';
+    rxFeedbackAt = performance.now();
+
+    // Satisfying wobble & particle burst
+    vs = -4.2;
+    vx = (Math.random() - .5) * 4;
+    vz = (Math.random() - .5) * 4;
+    spray(26, 0.8, 0.25);
+    shake = 0.24;
+    flash(0.5);
+    snd.good();
+    pop(rt + ' ms！', 50, rating.color);
+    msg.textContent = rating.label + '（正確さ ' + rating.acc + '%）';
+    const prevBest = loadBestMs();
+    if (prevBest === null || rt < prevBest) saveBestMs(rt);
+
+    rxLast.textContent = rt + ' ms　' + rating.label + (prevBest !== null && rt < prevBest ? ' 🎉' : '');
+    rxSub.textContent = formatRxSummaryLine();
+    btn.classList.remove('waiting', 'go');
+    btn.textContent = '次へ';
+    renderRxChips();
+
+    rxNextTimer = setTimeout(() => {
+      if (mode !== 'reaction' || rxPhase !== 'feedback') return;
+      startRxTrial();
+    }, 950);
+    return;
+  }
+  if (rxPhase === 'feedback') {
+    // Allow snappy manual advance after 250ms
+    if (performance.now() - rxFeedbackAt < 250) return;
+    clearRxTimers();
+    startRxTrial();
+  }
+}
+
+// === Mode Switching ===
+function setMode(newMode) {
+  if (mode === newMode) return;
+  mode = newMode;
+  clearRxTimers();
+  resultCard.classList.remove('show');
+
+  const isRhythm = mode === 'rhythm';
+  modeRhythmBtn.classList.toggle('active', isRhythm);
+  modeRhythmBtn.setAttribute('aria-selected', String(isRhythm));
+  modeReactionBtn.classList.toggle('active', !isRhythm);
+  modeReactionBtn.setAttribute('aria-selected', String(!isRhythm));
+
+  hud.style.display = isRhythm ? 'block' : 'none';
+  lane.style.display = isRhythm ? 'block' : 'none';
+  muteBtn.style.display = isRhythm ? 'block' : 'none';
+  rxHud.style.display = isRhythm ? 'none' : 'flex';
+
+  if (isRhythm) {
+    resetPudding();
+    if (!muted) ensureMusic();
+  } else {
+    stopMusic();
+    enterReactionIdle();
+  }
+}
+
+modeRhythmBtn.addEventListener('click', () => setMode('rhythm'));
+modeReactionBtn.addEventListener('click', () => setMode('reaction'));
+rxRetry.addEventListener('click', () => {
+  resultCard.classList.remove('show');
+  startRxTrial();
+});
+rxToRhythm.addEventListener('click', () => setMode('rhythm'));
+rxShowResult.addEventListener('click', () => showRxResults());
+rxResetBtn.addEventListener('click', () => enterReactionIdle());
+
+// === Primary Input Handlers (Button, Canvas Tap, Keyboard) ===
+function triggerPrimaryAction() {
+  if (mode === 'reaction') {
+    handleReactionPress();
+    return;
+  }
+  beatScore();
+  if (state === 'ready') pucchin();
+  else { q = true; nextPudding(); }
+}
+
+btn.addEventListener('click', triggerPrimaryAction);
+
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'BUTTON' && document.activeElement !== btn) return;
+    e.preventDefault();
+    triggerPrimaryAction();
+  }
+});
+
+const ray = new THREE.Raycaster();
+let th = 0, down = null;
+R.domElement.onpointerdown = e => {
+  down = {x:e.clientX, last:e.clientX, y:e.clientY};
+  if (mode === 'reaction' && (rxPhase === 'wait' || rxPhase === 'go')) {
+    // Immediate reaction response on pointerdown for lowest latency!
+    handleReactionPress();
+    down = null;
+  }
+};
+addEventListener('pointermove', e => {
+  if (down) {
+    th -= (e.clientX - down.last) * .008;
+    down.last = e.clientX;
+  }
+});
+addEventListener('pointerup', e => {
+  if (!down) return;
+  const tap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8;
+  down = null;
+  if (!tap) return;
+  if (mode === 'reaction') return;
+  ray.setFromCamera({
+    x: e.clientX / R.domElement.clientWidth * 2 - 1,
+    y: -e.clientY / R.domElement.clientHeight * 2 + 1
+  }, C);
+  if (state === 'ready') {
+    if (ray.intersectObject(cup, true).length) pucchin();
+  } else if (state === 'done' && ray.intersectObjects([body, caramel]).length) {
+    poke();
+  }
+});
+addEventListener('pointercancel', () => down = null);
+
+// === Resize & Main Render Loop (Single Unified Loop) ===
+let dist = 10;
+function size() {
+  const w = innerWidth, h = document.body.clientHeight;
+  R.setSize(w, h);
+  C.aspect = w / h;
+  dist = Math.max(10, 8.5 / C.aspect);
+  C.updateProjectionMatrix();
+}
+addEventListener('resize', size);
+size();
+resetPudding();
+
+let prev = performance.now();
+R.setAnimationLoop(now => {
+  const dt = Math.min((now - prev) / 1000, .033);
+  prev = now;
+  t += dt;
+
+  // Smooth tempo decay when user pauses rapid tapping (stays boosted while tapping fast!)
+  if (mode === 'rhythm') {
+    if (performance.now() - lastTapAt > 550 && speedMult > 1.0) {
+      speedMult = Math.max(1.0, speedMult - (speedMult - 1.0) * 1.15 * dt - 0.08 * dt);
+    }
+    updateLaneVisuals(getBeatPos());
+  }
+
+  // Update plate ring pulse synced to beat/appear
+  ringPulse *= Math.exp(-7 * dt);
+  ring.scale.setScalar(1 + ringPulse * 0.08);
+  ringMat.emissive.setRGB(ringPulse * 0.35, ringPulse * 0.5, ringPulse * 0.9);
+
+  // Rhythm mode state machine
+  if (mode === 'rhythm') {
+    const animSpeed = Math.max(1, speedMult);
+    if (state === 'snap') {
+      tab.rotation.z = Math.min(t * 20 * animSpeed, 1.5);
+      if (t > .18 / animSpeed) { state = 'fall'; vy = 0; }
+    }
+    if (state === 'fall') {
+      vy -= 28 * animSpeed * dt;
+      y += vy * dt;
+      if (y <= 0) {
+        y = 0; state = 'done'; t = 0; vs = -3; vx = 1.6;
+        snd.land(); shake = .35; spray(30, .7, .2);
+        msg.textContent = 'ぷるんっ（つつけるよ）';
+      }
+    }
+    if (state === 'done' && t > .1 && cup.visible) {
+      cup.position.y += dt * (1 + t * 4);
+      cup.rotation.z -= dt * .5;
+      if (cup.position.y > 7) cup.visible = false;
+    }
+    if (state === 'done' && (t > 3.5 / animSpeed || (q && t > .3 / animSpeed))) nextPudding();
+    if (state === 'out') {
+      set.position.x += dt * (12 + t * 120) * animSpeed;
+      if (set.position.x > 14) { resetPudding(); state = 'in'; set.position.x = -14; }
+    }
+    if (state === 'in') {
+      set.position.x *= Math.exp(-14 * animSpeed * dt);
+      if (set.position.x > -.02) { set.position.x = 0; state = 'ready'; vx = 1; snd.land(); }
+    }
+    if (state === 'ready' && q) { q = false; pucchin(); }
+    if (state === 'boom' && t > 1.3) { state = 'done'; nextPudding(); }
+  }
+
+  // Particles
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const m = bits[i], u = m.userData;
+    u.life -= dt;
+    u.v.y -= 12 * dt;
+    m.position.addScaledVector(u.v, dt);
+    if (m.position.y < 0) { m.position.y = 0; u.v.set(0, 0, 0); }
+    if (u.life < 0) { S.remove(m); bits.splice(i, 1); }
+  }
+
+  // Soft-body pudding physics
+  vx += (-90 * sx - 2.2 * vx) * dt; sx += vx * dt;
+  vz += (-90 * sz - 2.2 * vz) * dt; sz += vz * dt;
+  vs += (-160 * sq - 4 * vs) * dt; sq += vs * dt;
+  pud.position.y = y;
+
+  for (const s of soft) {
+    const p = s.g.attributes.position, b = s.base;
+    for (let i = 0; i < p.count; i++) {
+      const h = (b[i * 3 + 1] + s.y) / 1.43;
+      const w = 1 - sq * .5;
+      p.setXYZ(i, b[i * 3] * w + sx * h * h, b[i * 3 + 1] + sq * h * 1.43, b[i * 3 + 2] * w + sz * h * h);
+    }
+    p.needsUpdate = true;
+  }
+  body.position.y = .575;
+  caramel.position.y = 1.29;
+
+  // Camera
+  C.position.set(Math.sin(th) * dist, dist * .5, Math.cos(th) * dist);
+  C.lookAt(0, .9, 0);
+  shake *= Math.exp(-6 * dt);
+  C.position.x += (Math.random() - .5) * shake;
+  C.position.y += (Math.random() - .5) * shake;
+  R.render(S, C);
+});
+</script>
+</body>
+</html>
